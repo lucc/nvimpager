@@ -1,4 +1,4 @@
-[0;96m# a test makefile
-[0;1;96mPREFIX [0m= nothing
-[0;1;96mall:[0m nothing
-[0;95m	run command --option=[0;1;96m$(PREFIX)[0m
+[0m# a test makefile
+[0;94mPREFIX [0m= nothing
+[0;96mall:[0m nothing
+[0m	run command --option=[0;94m$(PREFIX)[0m

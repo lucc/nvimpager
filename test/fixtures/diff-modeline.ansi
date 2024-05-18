@@ -1,10 +1,10 @@
-[0;38;5;121mdiff --git a/nvimpager b/nvimpager
-[0;38;5;81mindex d7d4e2f..99fb715 100755
-[0;38;5;121m--- a/nvimpager
-[0;38;5;121m+++ b/nvimpager
-[0;93m@@ -104,4 +104,4 @@[0;38;5;81m then
+[0mdiff --git a/nvimpager b/nvimpager
+[0mindex d7d4e2f..99fb715 100755
+[0m--- a/nvimpager
+[0m+++ b/nvimpager
+[0;1m@@ -104,4 +104,4 @@[0m then
 [0m   default_args+=(--headless)
  fi
  nvim "${default_args[@]}" "${files[@]}" "$@" </dev/tty
-[0;38;5;224m-# no modeline
-[0;1;96m+# vim: filetype=anythingbutdiff foobar=error[0m
+[0;91m-# no modeline
+[0;92m+# vim: filetype=anythingbutdiff foobar=error[0m
