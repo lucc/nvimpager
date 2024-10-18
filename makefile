@@ -32,8 +32,7 @@ nvimpager.1: nvimpager.md
 # the tests with the same module names that neovim would find them.
 # The patterns without prefix are to find the helper modules in the test
 # directory.
-LPATH = --lpath "lua/?.lua" --lpath "lua/?/init.lua" \
-	--lpath     "?.lua" --lpath     "?/init.lua"
+LPATH = --lpath "lua/?.lua;lua/?/init.lua;?.lua;?/init.lua"
 test:
 	@$(BUSTED) $(LPATH) test
 luacov.stats.out: nvimpager lua/nvimpager/*.lua test/unit_spec.lua
