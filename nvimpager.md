@@ -54,7 +54,7 @@ Like neovim itself nvimpager will honour *$XDG_CONFIG_HOME* and
 The main config directory is *$XDG_CONFIG_HOME/nvimpager* and the main user
 config file is *$XDG_CONFIG_HOME/nvimpager/init.lua* or
 *$XDG_CONFIG_HOME/nvimpager/init.vim*.  It is an error if both files are
-present.  The site directory is *$XDG_DATA_HOME/.local/share/nvimpager/site*.
+present.  The site directory is *$XDG_DATA_HOME/nvimpager/site*.
 The manifest for remote plugins is read from (and written to)
 *$XDG_DATA_HOME/nvimpager/rplugin.vim*.
 
