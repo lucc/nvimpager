@@ -14,8 +14,11 @@
               + "-dev-${toString self.sourceInfo.lastModifiedDate}";
     inherit (nixpkgs.lib.strings) optionalString;
     nvimpager = {
-      stdenv, neovim, ncurses, procps, scdoc, lua51Packages, util-linux
+      stdenv, neovim, ncurses, procps, scdoc, util-linux
     }:
+    let
+      unwrapped = neovim.unwrapped or neovim;
+    in
     stdenv.mkDerivation {
       pname = "nvimpager";
       inherit version;
@@ -36,11 +39,10 @@
       '';
 
       doCheck = true;
-      nativeCheckInputs = [ lua51Packages.busted util-linux neovim ];
+      nativeCheckInputs = [ unwrapped.lua.pkgs.busted util-linux neovim ];
       # filter out one test that fails in the sandbox of nix
       preCheck = let
-        neovim-version = neovim.version or neovim.passthru.unwrapped.version;
-        neovim-new = null == match "^0\\.9\\..*" neovim-version;
+        neovim-new = null == match "^0\\.9\\..*" unwrapped.version;
         exclude-tags = "nix" + optionalString stdenv.isDarwin ",mac"
                              + optionalString neovim-new ",v10";
       in ''
@@ -59,7 +61,7 @@
     default = callPackage {};
     nightly = callPackage { neovim = neovim-nightly; };
     ldoc = pkgs.runCommandLocal "nvimpager-api-docs" {}
-      "cd ${self} && ${pkgs.luaPackages.ldoc}/bin/ldoc . --dir $out";
+      "cd ${self} && ${pkgs.neovim.unwrapped.lua.pkgs.ldoc}/bin/ldoc . --dir $out";
   in {
     apps.default = flake-utils.lib.mkApp { drv = default; };
     packages = { inherit default nightly ldoc neovim-nightly; inherit (pkgs) neovim; };
