@@ -1,7 +1,7 @@
 {
   description = "Development flake for nvimpager";
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    nixpkgs.url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst";
     flake-utils.url = "github:numtide/flake-utils";
     neovim.url = "github:nix-community/neovim-nightly-overlay";
   };
