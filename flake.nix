@@ -43,7 +43,7 @@
       # filter out one test that fails in the sandbox of nix
       preCheck = let
         neovim-new = null == match "^0\\.9\\..*" unwrapped.version;
-        exclude-tags = "nix" + optionalString stdenv.isDarwin ",mac"
+        exclude-tags = "nix" + optionalString stdenv.hostPlatform.isDarwin ",mac"
                              + optionalString neovim-new ",v10";
       in ''
       checkFlagsArray+=('BUSTED=busted --output TAP --exclude-tags=${exclude-tags}')
