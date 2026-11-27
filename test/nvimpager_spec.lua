@@ -282,13 +282,27 @@ describe("cat-exec mode", function()
 end)
 
 describe("parent detection", function()
+  -- TODO: this is a temporary hack to support neovim <= 0.12.6 and > 0.12.6
+  -- as the print function starts adding a newline at the end somewhere after
+  -- 0.12.6. We check the version of the current neovim.  In neovim 0.9 the
+  -- vim.version module was already present.
+  local new = run(
+    "nvim --headless --clean " ..
+    "--cmd 'lua print(vim.version.gt(vim.version(), {0, 12, 6}))' --cmd quit"
+  ):gsub("%s*", "") == "true"
   -- Wrapper to execute some lua code in a --cmd argument.
   local function lua_with_parent(name, code)
     -- First we have to shellescape the lua code.
     code = code:gsub("'", "'\\''")
     local command = [[nvim --headless --clean --cmd 'set rtp+=.' --cmd 'lua ]]
 		    ..code..[[' --cmd quit]]
-    return run("test/fixtures/bin/"..name.." "..command)
+    -- remove trailing newline from print() on neovim > 0.12.6
+    local output = run("test/fixtures/bin/"..name.." "..command)
+    if new then
+      return output:sub(1, -2)
+    else
+      return output
+    end
   end
 
   it("detects git correctly #mac #appimage", function()
