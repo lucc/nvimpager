@@ -63,7 +63,9 @@
     ldoc = pkgs.runCommandLocal "nvimpager-api-docs" {}
       "cd ${self} && ${pkgs.neovim.unwrapped.lua.pkgs.ldoc}/bin/ldoc . --dir $out";
   in {
-    apps.default = flake-utils.lib.mkApp { drv = default; };
+    apps.default = flake-utils.lib.mkApp { drv = default; } // {
+      meta.description = "use neovim as a pager";
+    };
     packages = { inherit default nightly ldoc neovim-nightly; inherit (pkgs) neovim; };
     checks = { inherit default nightly ldoc; };
   })));
