@@ -10,9 +10,15 @@
   let
     inherit (builtins) head match readFile;
     inherit (flake-utils.lib) eachDefaultSystem;
+    inherit (nixpkgs.lib.strings) optionalString hasPrefix;
+    inherit (nixpkgs.lib.sources) cleanSource cleanSourceWith;
     version = head (match ".*version=([0-9.]*)\n.*" (readFile ./nvimpager))
               + "-dev-${toString self.sourceInfo.lastModifiedDate}";
-    inherit (nixpkgs.lib.strings) optionalString;
+    src = cleanSourceWith {
+      src = cleanSource self;
+      filter = name: type: !hasPrefix ".git" (baseNameOf name)
+                        && !hasPrefix "flake" (baseNameOf name);
+    };
     nvimpager = {
       stdenv, neovim, ncurses, procps, scdoc, util-linux
     }:
@@ -21,9 +27,7 @@
     in
     stdenv.mkDerivation {
       pname = "nvimpager";
-      inherit version;
-
-      src = self;
+      inherit src version;
 
       buildInputs = [
         ncurses # for tput
