@@ -34,10 +34,10 @@ local function run(command)
   -- https://www.lua.org/manual/5.2/manual.html#pdf-file:close
   -- https://www.lua.org/manual/5.2/manual.html#pdf-os.execute
   -- https://stackoverflow.com/questions/7607384
-  command = string.format(
+  local script = string.format(
     "export XDG_CONFIG_HOME=%s XDG_DATA_HOME=%s XDG_STATE_HOME=%s; (%s) 2>&1; echo $?",
     confdir, datadir, statedir, command)
-  local proc = io.popen(command)
+  local proc = io.popen(script)
   if proc == nil then error("Could not open pipe to child process") end
   local output = proc:read('*a')
   local status = {proc:close()}
@@ -48,12 +48,13 @@ local function run(command)
   -- assert.equal(0, status[3])
   -- For Lua 5.1 we have echoed the return status with the output.  First we
   -- assert the last two bytes, which is easy:
-  assert.equal("0\n", output:sub(-2), "command failed")
+  local message = "command failed: " .. command .. "\noutput: " .. output
+  assert.equal("0\n", output:sub(-2), message)
   -- When the original command did not produce any output this is it.
   if #output ~= 2 then
     -- Otherwise we can only hope that the command did not produce a digit as
     -- it's last character of output.
-    assert.is_nil(tonumber(output:sub(-3, -3)), "command failed")
+    assert.is_nil(tonumber(output:sub(-3, -3)), message)
   end
   -- If the assert succeeded we can remove two bytes from the end.
   return output:sub(1, -3)
