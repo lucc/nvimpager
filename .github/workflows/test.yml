@@ -13,7 +13,7 @@ jobs:
       matrix:
         ppa:
           - false
-          - true
+          #- true # this currently fails to install neovim
     steps:
       - uses: actions/checkout@v6
       - name: activate the PPA for latest neovim
