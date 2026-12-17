@@ -47,7 +47,7 @@ install it manually, read on.
 
 ### Dependencies
 
-* [neovim] ≥ v0.9.0
+* [neovim] ≥ v0.10.0
 * [bash]
 * [busted] (for running the tests)
 * [scdoc] (to build the man page)
