@@ -90,6 +90,7 @@ describe("native", function()
     test("detects diffs correctly", "test/diff_test.lua")
     test("maps can be deactivated", "test/no_map_test.lua",
       "--cmd 'lua nvimpager.maps = false'")
+    test("honors configured terminal colors", "test/terminal_color_test.lua")
   end)
 
 end)

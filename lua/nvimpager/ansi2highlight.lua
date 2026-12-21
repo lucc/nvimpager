@@ -1,7 +1,8 @@
 --- Functions to convert terminal escape sequences to nvim highlight groups.
 
--- Neovim defines this object but luacheck doesn't know it.  So we define a
--- shortcut and tell luacheck to ignore it.
+-- Neovim defines these objects but luacheck doesn't know them.  So we define
+-- shortcuts and tell luacheck to ignore them.
+local vim = vim      -- luacheck: ignore
 local nvim = vim.api -- luacheck: ignore
 
 -- A neovim highlight namespace to group together all highlights added to
@@ -11,8 +12,8 @@ local namespace
 --- A cache to remember which syntax groups have already been defined.
 local cache = {}
 
---- A mapping of ansi color numbers to neovim color names
-local colors = {
+--- The default mapping of ansi color numbers to neovim color names
+local default_colors = {
   [0] = "black",     [8] = "darkgray",
   [1] = "red",       [9] = "lightred",
   [2] = "green",     [10] = "lightgreen",
@@ -22,6 +23,9 @@ local colors = {
   [6] = "cyan",      [14] = "lightcyan",
   [7] = "lightgray", [15] = "white",
 }
+
+--- The current mapping of ansi color numbers to color names or hex values
+local colors = default_colors
 
 --- the names of neovim's highlighting attributes that are handled by this
 --- module
@@ -309,9 +313,28 @@ function state:render(from_line, from_column, to_line, to_column)
   end
 end
 
+--- Normalize a terminal color config value to a hex color string.
+---
+--- @param color any a color name or *#rrggbb* string, anything else is
+---  invalid
+--- @return string|nil the hex value or nil for invalid input
+local function normalize_terminal_color(color)
+  if type(color) ~= "string" then return nil end
+  local rgb = nvim.nvim_get_color_by_name(color)
+  if rgb < 0 then return nil end
+  return string.format("#%06x", rgb)
+end
+
 --- Parse the current buffer for ansi escape sequences and add buffer
 --- highlights to the buffer instead.
 local function ansi2highlight()
+  colors = {}
+  for index, default in pairs(default_colors) do
+    local key = "terminal_color_" .. index
+    colors[index] = normalize_terminal_color(vim.b[key])
+      or normalize_terminal_color(vim.g[key])
+      or default
+  end
   nvim.nvim_command(
     "syntax match NvimPagerEscapeSequence conceal '\\e\\[[0-9;]*m'")
   nvim.nvim_command(
