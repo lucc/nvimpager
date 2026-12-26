@@ -36,22 +36,17 @@ jobs:
           - version: v0.10.0
             file: nvim
             hash: 6a021e9465fe3d3375e28c3e94c1c2c4f7d1a5a67e4a78cf52d18d77b1471390
-            tags: [appimage]
           - version: v0.11.0
             file: nvim-linux-x86_64
             hash: ca44cd43fe8d55418414496e8ec7bac83f611705ece167f4ccb93cbf46fec6c0
-            tags: [appimage]
           - version: v0.12.0
             file: nvim-linux-x86_64
             hash: 7876b67462af08abdc884818b398b3e82907d6a4c89edfe7c6b1ff168eb7c4d6
-            tags: [appimage]
           - version: v0.13.0
             file: nvim-linux-x86_64
             hash: d5858ee18ca10964e5534b07e6f39764aadf437cae98df7d8fbc21f820a7e99d
-            tags: [appimage]
           - version: nightly
             file: nvim-linux-x86_64
-            tags: [appimage]
     steps:
       - uses: actions/checkout@v6
       - name: install dependencies
@@ -67,7 +62,7 @@ jobs:
           chmod +x ${{ matrix.x.file }}.appimage
           ./${{ matrix.x.file }}.appimage --appimage-extract
       - name: Run the test suite
-        run: make test "BUSTED=busted --exclude-tags=${{ join(matrix.x.tags, ',') }}"
+        run: make test "BUSTED=busted --exclude-tags=appimage"
         env:
           TERM: dumb
           NVIMPAGER_NVIM: squashfs-root/usr/bin/nvim
