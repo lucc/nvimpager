@@ -42,6 +42,12 @@ jobs:
           - version: v0.12.0
             file: nvim-linux-x86_64
             hash: 7876b67462af08abdc884818b398b3e82907d6a4c89edfe7c6b1ff168eb7c4d6
+          - version: v0.12.6
+            file: nvim-linux-x86_64
+            hash: b644d034746aed32f4e918be9fc6147408ce4ecd360fedd7130da543c35f29fb
+          - version: v0.12.7
+            file: nvim-linux-x86_64
+            hash: 597eb0fe95d4d82a7f6042c4acb587453cd9368535f913a18a8b1f0a81c7b7f1
           - version: v0.13.0
             file: nvim-linux-x86_64
             hash: d5858ee18ca10964e5534b07e6f39764aadf437cae98df7d8fbc21f820a7e99d
