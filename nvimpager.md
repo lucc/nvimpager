@@ -68,6 +68,14 @@ relevant for editing. If one really wants to use the same config files for
 both nvimpager and nvim it is possible to do so by symlinking the config and
 site directories and the rplugin file.
 
+In pager mode ANSI palette colors (indexes 0--15) use the buffer local
+*vim.b.terminal_color_N* or the global *vim.g.terminal_color_N* from the
+configuration when they are set to a color name or hexadecimal *#rrggbb*
+string, and fall back to Neovim's default color names otherwise.  The buffer
+local value takes precedence over the global value.
+Extended 256 color and 24 bit RGB sequences are not affected.
+See *:help terminal-config* in neovim.
+
 ## Environment variables
 
 The environment variable *$NVIMPAGER_NVIM* can be used to specify an nvim
