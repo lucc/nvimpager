@@ -284,13 +284,13 @@ end)
 describe("parent detection", function()
   -- use the same version of nvim that nvimpager would use
   local nvim = (os.getenv("NVIMPAGER_NVIM") or "nvim") .. " --headless --clean "
-  -- TODO: this is a temporary hack to support neovim <= 0.12.6 and > 0.12.6
+  -- TODO: this is a temporary hack to support neovim <= 0.12.7 and > 0.12.7
   -- as the print function starts adding a newline at the end somewhere after
-  -- 0.12.6. We check the version of the current neovim.  In neovim 0.9 the
+  -- 0.12.7. We check the version of the current neovim.  In neovim 0.9 the
   -- vim.version module was already present.
   local new = run(
     nvim ..
-    "--cmd 'lua print(vim.version.gt(vim.version(), {0, 12, 6}))' --cmd quit"
+    "--cmd 'lua print(vim.version.gt(vim.version(), {0, 12, 7}))' --cmd quit"
   ):gsub("%s*", "") == "true"
   -- Wrapper to execute some lua code in a --cmd argument.
   local function lua_with_parent(name, code)
