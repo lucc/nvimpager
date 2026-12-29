@@ -24,7 +24,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -yqq --no-install-recommends neovim scdoc lua-busted
       - name: Run the test suite
-        run: make test BUSTED='busted --exclude-tags=ppa'
+        run: script --return --command "make test" /dev/null
         env:
           TERM: dumb
 
@@ -68,7 +68,7 @@ jobs:
           chmod +x ${{ matrix.x.file }}.appimage
           ./${{ matrix.x.file }}.appimage --appimage-extract
       - name: Run the test suite
-        run: make test "BUSTED=busted --exclude-tags=appimage"
+        run: script --return --command "make test" /dev/null
         env:
           TERM: dumb
           NVIMPAGER_NVIM: squashfs-root/usr/bin/nvim
