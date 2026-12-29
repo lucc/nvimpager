@@ -307,13 +307,13 @@ describe("parent detection", function()
     end
   end
 
-  it("detects git correctly #mac #appimage", function()
+  it("detects git correctly #mac", function()
     local output = lua_with_parent(
       "git", "print(require('nvimpager')._testable.detect_parent_process())")
     assert.equal("git", output)
   end)
 
-  it("detects man correctly #mac #appimage", function()
+  it("detects man correctly #mac", function()
     local output = lua_with_parent(
       "man", "print(require('nvimpager')._testable.detect_parent_process())")
     assert.equal("man", output)
