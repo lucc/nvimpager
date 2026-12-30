@@ -345,13 +345,17 @@ local function ansi2highlight()
   nvim.nvim_win_set_option(0, "concealcursor", "nv")
   local pattern = "\27%[([0-9;]*)m"
   state:clear()
+  state.line, state.column = 1, 1
   namespace = nvim.nvim_create_namespace("")
-  for lnum, line in ipairs(nvim.nvim_buf_get_lines(0, 0, -1, false)) do
+  local lines = nvim.nvim_buf_get_lines(0, 0, -1, false)
+  local found_sgr = false
+  for lnum, line in ipairs(lines) do
     local start, end_, spec
     local col = 1
     repeat
       start, end_, spec = line:find(pattern, col)
       if start ~= nil then
+	found_sgr = true
 	state:render(state.line, state.column, lnum, start)
 	state.line = lnum
 	state.column = end_
@@ -360,6 +364,10 @@ local function ansi2highlight()
 	col = end_
       end
     until start == nil
+  end
+  -- The active style continues to EOF even if the producer omitted a reset.
+  if found_sgr then
+    state:render(state.line, state.column, #lines, #lines[#lines] + 1)
   end
 end
 

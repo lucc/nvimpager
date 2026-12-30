@@ -91,6 +91,7 @@ describe("native", function()
     test("maps can be deactivated", "test/no_map_test.lua",
       "--cmd 'lua nvimpager.maps = false'")
     test("honors configured terminal colors", "test/terminal_color_test.lua")
+    test("renders the final ANSI span", "test/ansi_highlight_test.lua")
   end)
 
 end)
