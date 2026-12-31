@@ -8,6 +8,7 @@ local nvim = vim.api -- luacheck: ignore
 local nvimpager = require("nvimpager/options")
 local util = require("nvimpager/util")
 local ansi2highlight = require("nvimpager/ansi2highlight")
+local stream = require("nvimpager/stream")
 
 local follow_timer = nil
 function nvimpager.toggle_follow()
@@ -45,20 +46,43 @@ local function set_maps()
   map('F', nvimpager.toggle_follow)
 end
 
+local finalized = {}
+
+--- Finalize the content of a buffer after it has been read completely.
+--- This is idempotent because pager_mode can be called for a buffer more than
+--- once and streamed buffers are finalized at EOF as well.
+local function finalize_buffer(buf)
+  if finalized[buf] then return end
+  if not nvim.nvim_buf_is_valid(buf) then return end
+  finalized[buf] = true
+  local function finalize()
+    if util.check_escape_sequences() then
+      -- Try to highlight ansi escape sequences.
+      ansi2highlight.run()
+      -- Lines with concealed ansi esc sequences seem shorter than they are (by
+      -- character count) so it looks like they wrap to early and the concealing
+      -- of escape sequences only works for the first &synmaxcol chars.
+      nvim.nvim_buf_set_option(0, "synmaxcol", 0) -- unlimited
+      nvim.nvim_win_set_option(0, "wrap", false)
+    end
+    nvim.nvim_buf_set_option(0, 'modifiable', false)
+    nvim.nvim_buf_set_option(0, 'modified', false)
+    nvim.nvim_command('redraw')
+  end
+  if nvim.nvim_get_current_buf() == buf then
+    finalize()
+  else
+    nvim.nvim_buf_call(buf, finalize)
+  end
+end
+
 --- Setup function for the VimEnter autocmd.
 --- This function will be called for each buffer once
 local function pager_mode()
-  if util.check_escape_sequences() then
-    -- Try to highlight ansi escape sequences.
-    ansi2highlight.run()
-    -- Lines with concealed ansi esc sequences seem shorter than they are (by
-    -- character count) so it looks like they wrap to early and the concealing
-    -- of escape sequences only works for the first &synmaxcol chars.
-    nvim.nvim_buf_set_option(0, "synmaxcol", 0) -- unlimited
-    nvim.nvim_win_set_option(0, "wrap", false)
+  local buf = nvim.nvim_get_current_buf()
+  if not stream.is_pending(buf) then
+    finalize_buffer(buf)
   end
-  nvim.nvim_buf_set_option(0, 'modifiable', false)
-  nvim.nvim_buf_set_option(0, 'modified', false)
   if nvimpager.maps then
     -- if this is done in VimEnter it will override any settings in the user
     -- config, if we do it globally we are not overwriting the mappings from
@@ -75,5 +99,6 @@ end
 
 --- @export
 return {
+  finalize_buffer = finalize_buffer,
   pager_mode = pager_mode,
 }
