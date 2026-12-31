@@ -17,6 +17,7 @@ local nvim = vim.api -- luacheck: ignore
 
 local cat = require("nvimpager/cat")
 local pager = require("nvimpager/pager")
+local stream = require("nvimpager/stream")
 
 -- names that will be exported from this module
 local nvimpager = require("nvimpager/options")
@@ -151,6 +152,30 @@ local function detect_filetype()
   end
 end
 
+local filetype_detected = {}
+
+--- Call detect_filetype once per buffer.
+local function ensure_filetype(buf)
+  if filetype_detected[buf] then return end
+  filetype_detected[buf] = true
+  detect_filetype()
+end
+
+local cat_pending = false
+local cat_started = false
+
+--- Start cat mode once a pending stdin stream has ended.
+local function maybe_start_cat()
+  local buf = nvim.nvim_get_current_buf()
+  if stream.is_pending(buf) then
+    cat_pending = true
+    return
+  end
+  if cat_started then return end
+  cat_started = true
+  cat.cat_mode()
+end
+
 --- Setup function to be called from --cmd.
 function nvimpager.stage1()
   -- Don't remember file names and positions
@@ -160,7 +185,47 @@ function nvimpager.stage1()
   -- Define autocmd group for nvimpager.
   local group = nvim.nvim_create_augroup('NvimPager', {})
   local tmp = os.getenv('TMPFILE')
-  if tmp and tmp ~= "" then
+  local fifo = os.getenv('NVIMPAGER_FIFO')
+  if fifo and fifo ~= "" and tmp and tmp ~= "" then
+    -- Stream stdin through a FIFO into the buffer named like an ordinary
+    -- temporary file.  BufReadCmd prevents neovim from reading that file.
+    local stream_group = nvim.nvim_create_augroup('NvimPagerStream', {})
+    nvim.nvim_create_autocmd("BufReadCmd", {pattern = tmp, once = true,
+      group = stream_group, callback = function(args)
+        local buf = args and args.buf
+        if not buf or buf == 0 then buf = nvim.nvim_get_current_buf() end
+        stream.start(buf, fifo, function(done_buf)
+          if not nvim.nvim_buf_is_valid(done_buf) then return end
+          local function finalize()
+            ensure_filetype(done_buf)
+            pager.finalize_buffer(done_buf)
+          end
+          if nvim.nvim_get_current_buf() == done_buf then
+            finalize()
+          else
+            nvim.nvim_buf_call(done_buf, finalize)
+          end
+          if cat_pending then
+            cat_pending = false
+            maybe_start_cat()
+          end
+        end)
+      end})
+    local stream_dir = os.getenv('NVIMPAGER_STREAM_DIR')
+    local writer_pid = tonumber(os.getenv('NVIMPAGER_WRITER_PID') or '')
+    nvim.nvim_create_autocmd("VimLeavePre", {pattern = "*", once = true,
+      group = stream_group, callback = function()
+        stream.stop()
+        if writer_pid then
+          local uv = vim.uv or vim.loop
+          pcall(uv.kill, writer_pid, 'sigterm')
+        end
+        os.remove(tmp)
+        if stream_dir and stream_dir ~= "" then
+          pcall(vim.fn.delete, stream_dir, 'rf')
+        end
+      end})
+  elseif tmp and tmp ~= "" then
     nvim.nvim_create_autocmd("BufReadPost", {pattern = tmp, once = true,
       group = group, callback = function()
 	nvim.nvim_buf_set_option(0, "buftype", "nofile")
@@ -188,10 +253,13 @@ end
 --- this function can only be called with -c or later as the user interface
 --- would not be available in --cmd.
 function nvimpager.stage2()
-  detect_filetype()
+  local buf = nvim.nvim_get_current_buf()
+  if not stream.is_pending(buf) then
+    ensure_filetype(buf)
+  end
   local callback, events
   if #nvim.nvim_list_uis() == 0 then
-    callback, events = cat.cat_mode, 'VimEnter'
+    callback, events = maybe_start_cat, 'VimEnter'
   else
     callback, events = pager.pager_mode, {'VimEnter', 'BufWinEnter'}
   end

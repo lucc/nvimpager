@@ -6,6 +6,8 @@
 RUNTIME=${BASH_SOURCE%/*}
 PARENT=$PPID
 TMPFILE=
+# Do not inherit streaming state from a parent nvimpager process.
+unset NVIMPAGER_FIFO NVIMPAGER_STREAM_DIR NVIMPAGER_WRITER_PID
 export RUNTIME
 export PARENT
 export TMPFILE
@@ -74,13 +76,14 @@ fi
 # file is found pager mode is enforced.  The special "file"-name "-" is
 # accepted as stdin.
 files=()
+dash_count=0
 while [[ $# -gt 0 ]]; do
   if [[ -f $1 ]]; then
     files+=("$1")
     shift
   elif [[ $1 = - ]]; then
-    TMPFILE=$(mktemp)
-    files+=("$TMPFILE")
+    dash_count=$((dash_count + 1))
+    files+=("-")
     shift
   else
     if [[ $mode = auto ]]; then
@@ -90,16 +93,119 @@ while [[ $# -gt 0 ]]; do
   fi
 done
 
-# If we did not get any file arguments and stdin is not a terminal, read stdin
-# into a temp file.
-if [[ -z $TMPFILE && ${#files[@]} -eq 0 && ! -t 0 ]]; then
-  TMPFILE=$(mktemp)
-  files=("$TMPFILE")
+stdin_requested=0
+if [[ $dash_count -gt 0 ]]; then
+  stdin_requested=1
+elif [[ ${#files[@]} -eq 0 && ! -t 0 ]]; then
+  stdin_requested=1
+  files+=("-")
+  dash_count=1
 fi
-if [[ $TMPFILE ]]; then
-  # Bash runs the EXIT trap also when exiting due to signals.
-  trap 'rm -f "$TMPFILE"' EXIT
-  cat > "$TMPFILE"
+
+term_lines=$(tput lines 2>/dev/null) || term_lines=24
+if [[ -z $term_lines ]]; then
+  term_lines=24
+fi
+
+prefix_used=0
+stream_pager=0
+stream_dir=
+fifo=
+writer_pid=
+
+# Decide auto mode and peek stdin only if it is the single stdin input and
+# actually a non-terminal pipe/file.  The old temp file path is kept for stdin
+# that can not be streamed (forced cat mode, a terminal on stdin or multiple
+# "-" arguments).
+if [[ $stdin_requested -eq 1 && $dash_count -eq 1 && ! -t 0 ]]; then
+  if [[ $mode = auto ]]; then
+    file_lines=0
+    for file in "${files[@]}"; do
+      if [[ $file != "-" ]]; then
+        count=$(wc -l < "$file") || count=0
+        file_lines=$((file_lines + count))
+      fi
+    done
+    allowed=$((term_lines - file_lines))
+    TMPFILE=$(mktemp)
+    prefix_used=1
+    if (( allowed >= 0 )); then
+      newlines=0
+      while true; do
+        line=""
+        if IFS= read -r line; then
+          # shortcut: bash strings can not hold NUL bytes, so a NUL byte in
+          # the first screen-full of input is lost; acceptable for text paging
+          printf '%s\n' "$line" >> "$TMPFILE"
+          newlines=$((newlines + 1))
+          if (( newlines > allowed )); then
+            stream_pager=1
+            break
+          fi
+        else
+          if [[ -n $line ]]; then
+            printf '%s' "$line" >> "$TMPFILE"
+          fi
+          break
+        fi
+      done
+    else
+      stream_pager=1
+    fi
+    if [[ $stream_pager -eq 1 ]]; then
+      mode=pager
+    else
+      mode=cat
+    fi
+  elif [[ $mode = pager ]]; then
+    TMPFILE=$(mktemp)
+    prefix_used=1
+    stream_pager=1
+  fi
+fi
+
+if [[ $stream_pager -eq 0 ]]; then
+  if [[ $prefix_used -eq 0 && $stdin_requested -eq 1 ]]; then
+    for index in "${!files[@]}"; do
+      if [[ ${files[index]} = "-" ]]; then
+        TMPFILE=$(mktemp)
+        files[index]=$TMPFILE
+      fi
+    done
+    if [[ -n $TMPFILE ]]; then
+      # Bash runs the EXIT trap also when exiting due to signals.
+      trap 'rm -f "$TMPFILE"' EXIT
+      cat > "$TMPFILE"
+    fi
+  elif [[ $prefix_used -eq 1 ]]; then
+    for index in "${!files[@]}"; do
+      if [[ ${files[index]} = "-" ]]; then
+        files[index]=$TMPFILE
+      fi
+    done
+    trap 'rm -f "$TMPFILE"' EXIT
+  fi
+else
+  for index in "${!files[@]}"; do
+    if [[ ${files[index]} = "-" ]]; then
+      files[index]=$TMPFILE
+    fi
+  done
+  stream_dir=$(mktemp -d)
+  fifo="$stream_dir/stdin"
+  mkfifo "$fifo"
+  (
+    if [[ -s "$TMPFILE" ]]; then
+      cat "$TMPFILE"
+    fi
+    cat
+  ) <&0 > "$fifo" &
+  writer_pid=$!
+  export NVIMPAGER_FIFO="$fifo"
+  export NVIMPAGER_STREAM_DIR="$stream_dir"
+  export NVIMPAGER_WRITER_PID="$writer_pid"
+  # Only the background producer reads the original stdin from now on.
+  exec </dev/null
 fi
 
 # these come before all user supplied -c and --cmd arguments
@@ -111,7 +217,7 @@ args=(
 # Switch to cat mode if all files combined are shorter than the terminal
 # height.
 if [[ $mode = cat || \
-      $mode = auto && $(cat "${files[@]}" | wc -l) -le $(tput lines) ]]
+      ( $mode = auto && $(cat "${files[@]}" | wc -l) -le $term_lines ) ]]
 then
   args+=(--headless)
 fi
