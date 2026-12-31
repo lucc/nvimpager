@@ -325,6 +325,18 @@ local function normalize_terminal_color(color)
   return string.format("#%06x", rgb)
 end
 
+--- Hide ansi escape sequences with syntax conceal without coloring them.
+local function setup_conceal()
+  nvim.nvim_command(
+    "syntax match NvimPagerEscapeSequence conceal '\\e\\[[0-9;]*m'")
+  nvim.nvim_command(
+    "syntax match NvimPagerEscapeSequence conceal '\\e\\[[0-2]\\?K'")
+  nvim.nvim_command("highlight NvimPagerConceal gui=NONE guisp=NONE " ..
+		    "guifg=background guibg=background")
+  nvim.nvim_win_set_option(0, "conceallevel", 3)
+  nvim.nvim_win_set_option(0, "concealcursor", "nv")
+end
+
 --- Parse the current buffer for ansi escape sequences and add buffer
 --- highlights to the buffer instead.
 local function ansi2highlight()
@@ -335,14 +347,7 @@ local function ansi2highlight()
       or normalize_terminal_color(vim.g[key])
       or default
   end
-  nvim.nvim_command(
-    "syntax match NvimPagerEscapeSequence conceal '\\e\\[[0-9;]*m'")
-  nvim.nvim_command(
-    "syntax match NvimPagerEscapeSequence conceal '\\e\\[[0-2]\\?K'")
-  nvim.nvim_command("highlight NvimPagerConceal gui=NONE guisp=NONE " ..
-		    "guifg=background guibg=background")
-  nvim.nvim_win_set_option(0, "conceallevel", 3)
-  nvim.nvim_win_set_option(0, "concealcursor", "nv")
+  setup_conceal()
   local pattern = "\27%[([0-9;]*)m"
   state:clear()
   namespace = nvim.nvim_create_namespace("")
@@ -366,6 +371,7 @@ end
 return {
   hexformat_rgb_numbers = hexformat_rgb_numbers,
   run = ansi2highlight,
+  setup_conceal = setup_conceal,
   split_predefined_terminal_color = split_predefined_terminal_color,
   state = state,
   tokenize = tokenize,
