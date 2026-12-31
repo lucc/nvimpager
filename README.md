@@ -80,7 +80,10 @@ with `make test`.  They are also run on GitHub: [![Build Status]][ghactions]
 
 ### Limitations
 
-* if reading from stdin, nvimpager (like nvim) waits for EOF until it starts up
+* in cat mode, reading from stdin waits for EOF until nvimpager starts up;
+  forced cat mode buffers stdin in a temporary file
+* in pager mode, piped stdin is streamed into the buffer as it arrives; auto
+  mode first reads up to one screen full to decide between cat and pager mode
 * large files are slowing down neovim on startup (less does a better, i.e.
   faster and more memory efficient job at paging large files)
 

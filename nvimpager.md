@@ -187,9 +187,10 @@ nvimpager log_file -c 'lua nvimpager.follow = true'
 
 # LIMITATIONS
 
-If reading from stdin, nvimpager (like *nvim*(1)) waits for EOF until it starts
-up.  This means that it can not be used to continuously watch output from a
-long running command even in follow mode.
+In cat mode, reading from stdin waits for EOF until nvimpager starts up; forced
+cat mode buffers stdin in a temporary file.  In pager mode, piped stdin is
+streamed into the buffer as it arrives.  Auto mode reads up to one screen full
+before deciding between cat and pager mode.
 
 # SEE ALSO
 
