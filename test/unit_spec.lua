@@ -122,6 +122,58 @@ describe("lua functions", function()
     it("handles 137 as something", function() test(137, 175, 215, 255) end)
   end)
 
+  describe("stream LineBuffer", function()
+    local LineBuffer = load_nvimpager("stream").LineBuffer
+
+    local function feed_all(chunks)
+      local buffer = LineBuffer.new()
+      local lines = {}
+      local function extend(more)
+        for _, line in ipairs(more) do
+          lines[#lines + 1] = line
+        end
+      end
+      for _, chunk in ipairs(chunks) do
+        extend(buffer:feed(chunk))
+      end
+      extend(buffer:finish())
+      return lines
+    end
+
+    it("handles empty input", function()
+      assert.same({}, feed_all({}))
+      assert.same({}, feed_all({{}}))
+    end)
+
+    it("handles complete lines", function()
+      assert.same({"a", "b"}, feed_all({{"a", "b", ""}}))
+      assert.same({""}, feed_all({{"", ""}}))
+    end)
+
+    it("handles a final line without newline", function()
+      assert.same({"a", "b"}, feed_all({{"a", "b"}}))
+      assert.same({"foo"}, feed_all({{"foo"}}))
+    end)
+
+    it("joins partial lines across chunks", function()
+      assert.same({"foobar"}, feed_all({{"fo"}, {"obar"}}))
+      assert.same({"a", "bc"}, feed_all({{"a", "b"}, {"c"}}))
+    end)
+
+    it("keeps multibyte characters split across chunks", function()
+      assert.same({"caf\195\169"}, feed_all({{"caf\195"}, {"\169", ""}}))
+    end)
+
+    it("converts DOS line endings from the first line on", function()
+      assert.same({"a", "b", "last"},
+		  feed_all({{"a\r", "b\r", "last"}}))
+    end)
+
+    it("only switches to DOS line endings from the first line", function()
+      assert.same({"a", "b\r"}, feed_all({{"a", "b\r", ""}}))
+    end)
+  end)
+
   describe("replace_prefix", function()
     it("can replace a simple prefix in a table of strings", function()
       local t = nvimpager._testable.replace_prefix({"foo", "bar", "baz"},

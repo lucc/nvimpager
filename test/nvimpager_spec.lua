@@ -23,14 +23,19 @@ describe("auto mode", function()
   local function bash(command)
     -- Make nvim an alias with a semicolon so potential redirections in the
     -- original nvim execution don't take effect.  Also mock exec and trap.
-    local script = [[
+    local script = [=[
       set -e
       set -u
       shopt -s expand_aliases
       NVIMPAGER_NVIM=:
       alias exec=:
       alias trap=:
-      source ]] .. command .. "\nset"
+      source ]=] .. command .. "\n" .. [=[
+      set
+      if [[ -n ${writer_pid:-} ]]; then kill "$writer_pid" 2>/dev/null || true; fi
+      if [[ -n ${stream_dir:-} ]]; then rm -rf "$stream_dir"; fi
+      if [[ -n ${TMPFILE:-} ]]; then rm -f "$TMPFILE"; fi
+      ]=]
     local filename = os.tmpname()
     write(filename, script)
     local output = run("bash " .. filename)
@@ -50,6 +55,19 @@ describe("auto mode", function()
     -- $mode might still be auto so we check the generated command line.
     local args = output:match("\nargs[^\n]*\n")
     assert.is_nil(args:match('--headless'))
+  end)
+
+  it("selects cat mode for small stdin", function()
+    local output = bash('./nvimpager < test/fixtures/makefile')
+    local args = output:match("\nargs[^\n]*\n")
+    assert.truthy(args:match('--headless'))
+  end)
+
+  it("streams big stdin in pager mode", function()
+    local output = bash('./nvimpager < README.md')
+    local args = output:match("\nargs[^\n]*\n")
+    assert.is_nil(args:match('--headless'))
+    assert.truthy(output:match('NVIMPAGER_FIFO='))
   end)
 end)
 
@@ -264,6 +282,128 @@ end)
 describe("pager mode", function()
   it("starts up and quits correctly", function()
     run("./nvimpager -p makefile -c quit")
+  end)
+end)
+
+describe("pager streaming", function()
+  local function write_lua(code)
+    local filename = os.tmpname()
+    write(filename, code)
+    finally(function() os.remove(filename) end)
+    return filename
+  end
+
+  it("streams lines before EOF and finalizes at EOF", function()
+    local out = os.tmpname()
+    local sync = os.tmpname()
+    finally(function() os.remove(out); os.remove(sync) end)
+    os.remove(out)
+    os.remove(sync)
+    local script = write_lua([[
+      vim.wait(3000, function()
+        local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+        return lines[1] == 'first'
+      end, 20)
+      local out = os.getenv('OUT')
+      local sync = os.getenv('SYNC')
+      local f = assert(io.open(out, 'w'))
+      f:write(table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '|'))
+      f:close()
+      local marker = assert(io.open(sync, 'w'))
+      marker:close()
+      vim.wait(3000, function()
+        return vim.api.nvim_buf_line_count(0) == 2 and
+          not vim.api.nvim_buf_get_option(0, 'modifiable')
+      end, 20)
+      f = assert(io.open(out, 'a'))
+      f:write('\n' .. table.concat(
+        vim.api.nvim_buf_get_lines(0, 0, -1, false), '|'))
+      f:close()
+      vim.cmd('quitall!')
+    ]])
+    run("rm -f '" .. out .. "' '" .. sync .. "'; " ..
+        "( printf 'first\\n'; until [ -e '" .. sync .. "' ]; do sleep 0.05; done; " ..
+        "printf 'second\\n' ) | " ..
+        "OUT='" .. out .. "' SYNC='" .. sync .. "' " ..
+        "./nvimpager -p -- -c 'luafile " .. script .. "' >/dev/null 2>&1")
+    assert.equal("first\nfirst|second", read(out))
+  end)
+
+  it("handles CRLF input and a missing final newline", function()
+    local out = os.tmpname()
+    finally(function() os.remove(out) end)
+    os.remove(out)
+    local script = write_lua([[
+      vim.wait(3000, function()
+        return vim.api.nvim_buf_line_count(0) == 3 and
+          not vim.api.nvim_buf_get_option(0, 'modifiable')
+      end, 20)
+      local f = assert(io.open(os.getenv('OUT'), 'w'))
+      f:write(table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '|'))
+      f:close()
+      vim.cmd('quitall!')
+    ]])
+    run("printf 'a\\r\\nb\\r\\nlast' | OUT='" .. out .. "' " ..
+        "./nvimpager -p -- -c 'luafile " .. script .. "' >/dev/null 2>&1")
+    assert.equal("a|b|last", read(out))
+  end)
+
+  it("streams more than one fifo buffer", function()
+    local out = os.tmpname()
+    finally(function() os.remove(out) end)
+    os.remove(out)
+    local script = write_lua([[
+      vim.wait(8000, function()
+        return vim.api.nvim_buf_line_count(0) == 20000 and
+          not vim.api.nvim_buf_get_option(0, 'modifiable')
+      end, 20)
+      local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+      local f = assert(io.open(os.getenv('OUT'), 'w'))
+      f:write(#lines .. ':' .. lines[1] .. ':' .. lines[#lines])
+      f:close()
+      vim.cmd('quitall!')
+    ]])
+    run("seq 1 20000 | OUT='" .. out .. "' " ..
+        "./nvimpager -p -- -c 'luafile " .. script .. "' >/dev/null 2>&1")
+    assert.equal("20000:1:20000", read(out))
+  end)
+
+  it("conceals ANSI escape sequences while streaming", function()
+    local out = os.tmpname()
+    local sync = os.tmpname()
+    finally(function() os.remove(out); os.remove(sync) end)
+    os.remove(out)
+    os.remove(sync)
+    local script = write_lua([[
+      vim.wait(3000, function()
+        local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+        return lines[1] ~= nil and lines[1]:find('\27%[34m') ~= nil
+      end, 20)
+      local f = assert(io.open(os.getenv('OUT'), 'w'))
+      f:write(tostring(vim.wo.wrap), ':', tostring(vim.bo.synmaxcol),
+        ':', tostring(vim.wo.conceallevel))
+      f:close()
+      local marker = assert(io.open(os.getenv('SYNC'), 'w'))
+      marker:close()
+      vim.wait(3000, function()
+        return not vim.api.nvim_buf_get_option(0, 'modifiable')
+      end, 20)
+      vim.cmd('quitall!')
+    ]])
+    run("rm -f '" .. out .. "' '" .. sync .. "'; " ..
+        "( printf '\\033[34mhello\\033[0m\\n'; " ..
+        "until [ -e '" .. sync .. "' ]; do sleep 0.05; done; printf 'second\\n' ) | " ..
+        "OUT='" .. out .. "' SYNC='" .. sync .. "' " ..
+        "./nvimpager -p -- -c 'luafile " .. script .. "' >/dev/null 2>&1")
+    assert.equal("false:0:3", read(out))
+  end)
+
+  it("exits on quit before EOF", function()
+    local script = write_lua([[
+      vim.defer_fn(function() vim.cmd('quitall!') end, 50)
+    ]])
+    run("timeout 5 sh -c 'yes line | ./nvimpager -p -- " ..
+        "-c \"luafile " .. script .. "\" >/dev/null 2>&1'")
   end)
 end)
 
